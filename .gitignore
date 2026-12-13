@@ -1,0 +1,8 @@
+stanza
+*.db
+*.db-shm
+*.db-wal
+.build/
+packaging/arch/pkg/
+packaging/arch/src/
+packaging/arch/*.pkg.tar.*

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Stanza
+Comment=Native XMPP client with OMEMO encryption
+Exec=stanza
+Icon=stanza
+Terminal=false
+Categories=Network;InstantMessaging;Qt;
+StartupWMClass=stanza

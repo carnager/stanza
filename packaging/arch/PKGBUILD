@@ -1,0 +1,54 @@
+# Maintainer: Rasmus Steinke <rasi@xssn.at>
+# Builds the latest commit from GitHub: `cd packaging/arch && makepkg -si`.
+pkgname=stanza-git
+pkgver=r0.g0000000
+pkgrel=1
+pkgdesc='A native XMPP desktop client with OMEMO encryption (Go, Qt 6 / QtQuick), no Electron'
+arch=(x86_64 aarch64)
+url='https://github.com/carnager/stanza'
+license=(MIT)
+depends=(qt6-base qt6-declarative qt6-multimedia sqlite glibc gcc-libs hicolor-icon-theme)
+makedepends=(go git pkgconf)
+optdepends=('xdg-desktop-portal: native file dialogs and "Open with…"'
+            'ffmpeg: video previews and thumbnails'
+            'poppler: PDF previews'
+            'noto-fonts-emoji: color emoji')
+provides=(stanza)
+conflicts=(stanza)
+source=("stanza::git+https://github.com/carnager/stanza.git")
+sha256sums=('SKIP')
+options=(!lto)
+
+pkgver() {
+  cd stanza
+  printf 'r%s.g%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  cd stanza
+  export GOPATH="$srcdir/gopath"
+  go mod download
+}
+
+build() {
+  cd stanza
+  export GOPATH="$srcdir/gopath"
+  export CGO_ENABLED=1
+  export CGO_CPPFLAGS="$CPPFLAGS" CGO_CFLAGS="$CFLAGS" CGO_CXXFLAGS="$CXXFLAGS" CGO_LDFLAGS="$LDFLAGS"
+  go build -trimpath -buildmode=pie -mod=readonly -modcacherw -ldflags="-s -w -linkmode=external" -o stanza .
+}
+
+check() {
+  cd stanza
+  export GOPATH="$srcdir/gopath"
+  go test ./...
+}
+
+package() {
+  cd stanza
+  install -Dm755 stanza "$pkgdir/usr/bin/stanza"
+  install -Dm644 stanza.desktop "$pkgdir/usr/share/applications/stanza.desktop"
+  install -Dm644 assets/stanza.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/stanza.svg"
+  install -Dm644 README.md -t "$pkgdir/usr/share/doc/stanza/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
