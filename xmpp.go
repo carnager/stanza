@@ -1351,7 +1351,15 @@ func (x *XMPP) SendFile(chat, path, caption, replyToID string) error {
 	upHost := x.uploadHost
 	x.mu.RUnlock()
 	if upHost.Domainpart() == "" {
-		return errors.New("server does not advertise HTTP File Upload (XEP-0363)")
+		dctx, dcancel := context.WithTimeout(context.Background(), 10*time.Second)
+		x.discoverUploadService(dctx, sess)
+		dcancel()
+		x.mu.RLock()
+		upHost = x.uploadHost
+		x.mu.RUnlock()
+		if upHost.Domainpart() == "" {
+			return errors.New("server does not advertise HTTP File Upload (XEP-0363)")
+		}
 	}
 	chat = bareJID(chat)
 	to, err := jid.Parse(chat)
@@ -1392,12 +1400,10 @@ func (x *XMPP) SendFile(chat, path, caption, replyToID string) error {
 	if err != nil {
 		return fmt.Errorf("request upload slot: %w", err)
 	}
-	req, err := slot.Put(ctx, bytes.NewReader(uploadBytes))
+	req, err := buildUploadPutRequest(ctx, slot, uploadBytes, uploadMime)
 	if err != nil {
 		return err
 	}
-	req.ContentLength = int64(len(uploadBytes))
-	req.Header.Set("Content-Type", uploadMime)
 	resp, err := x.httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("upload file: %w", err)
@@ -1473,6 +1479,22 @@ func (x *XMPP) SendFile(chat, path, caption, replyToID string) error {
 		_ = x.SendText(chat, caption, replyToID, false)
 	}
 	return nil
+}
+
+func buildUploadPutRequest(ctx context.Context, slot upload.Slot, data []byte, contentType string) (*http.Request, error) {
+	if slot.PutURL == nil || slot.GetURL == nil {
+		return nil, errors.New("upload server returned an incomplete slot")
+	}
+	req, err := slot.Put(ctx, bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	if req.Header == nil {
+		req.Header = make(http.Header)
+	}
+	req.ContentLength = int64(len(data))
+	req.Header.Set("Content-Type", contentType)
+	return req, nil
 }
 
 func (x *XMPP) Edit(chat, id, newText string) error {

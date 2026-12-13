@@ -7,6 +7,7 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/xml"
+	"net/url"
 	"path/filepath"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"go.mau.fi/libsignal/protocol"
 	"go.mau.fi/libsignal/serialize"
 	"google.golang.org/protobuf/proto"
+	"mellium.im/xmpp/upload"
 )
 
 func TestOMEMORoundTrip(t *testing.T) {
@@ -246,5 +248,18 @@ func TestAESGCMRoundTrip(t *testing.T) {
 	dec16, err := DecryptAESGCM(ct16, gotIV16, gotKey16)
 	if err != nil || !bytes.Equal(dec16, plain) {
 		t.Fatalf("legacy 16-byte IV decrypt failed: err=%v", err)
+	}
+}
+
+func TestUploadSlotNilHeader(t *testing.T) {
+	putURL, _ := url.Parse("https://upload.example.org/put/photo.png")
+	getURL, _ := url.Parse("https://upload.example.org/get/photo.png")
+	slot := upload.Slot{PutURL: putURL, GetURL: getURL} // Header is nil, as returned when server sends no <header>
+	req, err := buildUploadPutRequest(context.Background(), slot, []byte("abc"), "application/octet-stream")
+	if err != nil {
+		t.Fatalf("buildUploadPutRequest: %v", err)
+	}
+	if req.Header.Get("Content-Type") != "application/octet-stream" || req.ContentLength != 3 {
+		t.Fatalf("unexpected request headers/length: %+v %d", req.Header, req.ContentLength)
 	}
 }
